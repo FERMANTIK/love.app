@@ -6,46 +6,29 @@
     <title>I Love You Heart</title>
     <script src="https://telegram.org"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-        }
-        body {
-            background-color: #050002;
-            overflow: hidden;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { background-color: #050002; overflow: hidden; width: 100vw; height: 100vh; }
+        canvas { display: block; width: 100%; height: 100%; }
     </style>
 </head>
 <body>
-
 <canvas id="canvas"></canvas>
-
 <script>
-    const tg = window.Telegram.WebApp;
-    tg.expand();
-    tg.setHeaderColor('#050002');
-    tg.setBackgroundColor('#050002');
+    try {
+        if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.expand();
+            window.Telegram.WebApp.setHeaderColor('#050002');
+            window.Telegram.WebApp.setBackgroundColor('#050002');
+        }
+    } catch (e) {}
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-
     let width, height;
+
     function resize() {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
+        width = canvas.width = window.innerWidth || document.documentElement.clientWidth;
+        height = canvas.height = window.innerHeight || document.documentElement.clientHeight;
     }
     window.addEventListener('resize', resize);
     resize();
@@ -59,7 +42,6 @@
         "Махаббат", "S'agapo", "Aloha wau ia 'oe", "Ngiyakuthanda"
     ];
 
-    // Математическая формула сердца
     function getHeartPoint(t, scale) {
         const x = 16 * Math.pow(Math.sin(t), 3);
         const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
@@ -67,30 +49,26 @@
     }
 
     const particles = [];
-    const totalWords = 110; // Количество надписей, из которых состоит сердце
+    const totalWords = 110;
 
     function initParticles() {
         particles.length = 0;
         const baseScale = Math.min(width, height) / 42;
-
         for (let i = 0; i < totalWords; i++) {
-            // Распределяем слова по контуру и внутри сердца
             const t = (Math.PI * 2 * i) / totalWords + (Math.random() - 0.5) * 0.1;
             const fillFactor = 0.35 + Math.pow(Math.random(), 0.6) * 0.65;
             const target = getHeartPoint(t, baseScale * fillFactor);
-
             particles.push({
                 text: phrases[i % phrases.length],
-                // Начальная случайная позиция за пределами или по краям экрана
                 x: width / 2 + (Math.random() - 0.5) * width * 1.8,
                 y: height / 2 + (Math.random() - 0.5) * height * 1.8,
                 tx: target.x,
                 ty: target.y,
-                speed: 0.02 + Math.random() * 0.025,
-                size: Math.floor(baseScale * (0.75 + Math.random() * 0.45)),
+                speed: 0.025 + Math.random() * 0.025,
+                size: Math.max(10, Math.floor(baseScale * (0.75 + Math.random() * 0.45))),
                 alpha: 0,
                 color: Math.random() > 0.25 ? '#ff2a6d' : '#ff85a1',
-                delay: i * 12 // Плавное поочерёдное появление
+                delay: i * 8
             });
         }
     }
@@ -101,11 +79,12 @@
     let time = 0;
     let extraBeat = 0;
 
-    // При клике сердце делает сильный удар и слова разлетаются, собираясь снова
     canvas.addEventListener('click', () => {
-        if (tg.HapticFeedback) {
-            tg.HapticFeedback.impactOccurred('medium');
-        }
+        try {
+            if (window.Telegram?.WebApp?.HapticFeedback) {
+                window.Telegram.WebApp.HapticFeedback.impactOccurred('medium');
+            }
+        } catch (e) {}
         extraBeat = 0.25;
         particles.forEach(p => {
             p.x += (Math.random() - 0.5) * 160;
@@ -116,12 +95,9 @@
     function animate() {
         requestAnimationFrame(animate);
         time += 0.04;
-
-        // Полупрозрачный фон для лёгкого шлейфа
         ctx.fillStyle = 'rgba(5, 0, 2, 0.35)';
         ctx.fillRect(0, 0, width, height);
 
-        // Эффект сердцебиения
         const beat = 1 + Math.sin(time * 2) * 0.04 + Math.sin(time * 4) * 0.02 + extraBeat;
         extraBeat *= 0.9;
 
@@ -131,13 +107,9 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        particles.forEach((p, idx) => {
-            if (p.delay > 0) {
-                p.delay--;
-                return;
-            }
-
-            if (p.alpha < 1) p.alpha += 0.02;
+        particles.forEach((p) => {
+            if (p.delay > 0) { p.delay--; return; }
+            if (p.alpha < 1) p.alpha += 0.025;
 
             const destX = centerX + p.tx * beat;
             const destY = centerY + p.ty * beat;
@@ -147,7 +119,7 @@
 
             ctx.save();
             ctx.globalAlpha = p.alpha;
-            ctx.font = `600 ${p.size}px 'Segoe UI', Roboto, sans-serif`;
+            ctx.font = `600 ${p.size}px sans-serif`;
             ctx.fillStyle = p.color;
             ctx.shadowColor = '#ff0a54';
             ctx.shadowBlur = 12;
@@ -155,9 +127,8 @@
             ctx.restore();
         });
 
-        // Центральная яркая надпись
         ctx.save();
-        ctx.font = `700 ${Math.floor(Math.min(width, height) / 16)}px 'Segoe UI', Roboto, sans-serif`;
+        ctx.font = `700 ${Math.max(18, Math.floor(Math.min(width, height) / 16))}px sans-serif`;
         ctx.fillStyle = '#ffffff';
         ctx.shadowColor = '#ff0a54';
         ctx.shadowBlur = 20;
@@ -167,6 +138,5 @@
 
     animate();
 </script>
-
 </body>
 </html>
