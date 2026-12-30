@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>I Love You</title>
+    <title>I Love You Heart</title>
     <script src="https://telegram.org"></script>
     <style>
         * {
@@ -13,178 +13,159 @@
             user-select: none;
         }
         body {
-            background: radial-gradient(circle at center, #2b0918 0%, #090105 100%);
-            height: 100vh;
+            background-color: #050002;
             overflow: hidden;
+            width: 100vw;
+            height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            color: #fff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         }
-        .container {
-            position: relative;
+        canvas {
+            display: block;
             width: 100%;
             height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        /* Анимация главного сердца */
-        .heart-wrapper {
-            position: relative;
-            z-index: 10;
-            cursor: pointer;
-            animation: appear 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards,
-                       heartbeat 1.4s ease-in-out infinite 1.5s;
-            transform: scale(0);
-        }
-        .heart {
-            width: 120px;
-            height: 120px;
-            filter: drop-shadow(0 0 25px rgba(255, 20, 90, 0.8))
-                    drop-shadow(0 0 60px rgba(255, 20, 90, 0.4));
-            transition: transform 0.2s;
-        }
-        .heart-wrapper:active .heart {
-            transform: scale(1.2);
-        }
-        /* Центральная надпись */
-        .main-text {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 16px;
-            font-weight: 700;
-            text-align: center;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
-            pointer-events: none;
-            width: 100px;
-        }
-        /* Всплывающие слова вокруг */
-        .floating-word {
-            position: absolute;
-            color: rgba(255, 180, 200, 0.85);
-            font-weight: 500;
-            pointer-events: none;
-            text-shadow: 0 0 10px rgba(255, 40, 100, 0.6);
-            animation: floatUp linear forwards;
-            white-space: nowrap;
-        }
-
-        @keyframes appear {
-            0% { transform: scale(0); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        @keyframes heartbeat {
-            0%, 100% { transform: scale(1); }
-            15% { transform: scale(1.18); }
-            30% { transform: scale(1); }
-            45% { transform: scale(1.12); }
-            60% { transform: scale(1); }
-        }
-        @keyframes floatUp {
-            0% {
-                opacity: 0;
-                transform: translateY(20px) scale(0.8);
-            }
-            20% {
-                opacity: 1;
-            }
-            80% {
-                opacity: 0.9;
-            }
-            100% {
-                opacity: 0;
-                transform: translateY(-120px) scale(1.1);
-            }
         }
     </style>
 </head>
 <body>
 
-<div class="container" id="container">
-    <div class="heart-wrapper" id="heartBtn">
-        <svg class="heart" viewBox="0 0 32 29.6">
-            <defs>
-                <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" style="stop-color:#ff4b7d;stop-opacity:1" />
-                    <stop offset="100%" style="stop-color:#d90429;stop-opacity:1" />
-                </linearGradient>
-            </defs>
-            <path fill="url(#grad)" d="M23.6,0c-3.4,0-6.3,2.7-7.6,5.6C14.7,2.7,11.8,0,8.4,0C3.8,0,0,3.8,0,8.4c0,9.4,9.5,11.9,16,21.2
-            c6.1-9.3,16-12.1,16-21.2C32,3.8,28.2,0,23.6,0z"/>
-        </svg>
-        <div class="main-text" id="mainText">Люблю тебя</div>
-    </div>
-</div>
+<canvas id="canvas"></canvas>
 
 <script>
-    // Инициализация Telegram Web App
     const tg = window.Telegram.WebApp;
-    tg.expand(); // Разворачиваем на весь экран
-    tg.setHeaderColor('#090105'); // Цвет шапки под фон
+    tg.expand();
+    tg.setHeaderColor('#050002');
+    tg.setBackgroundColor('#050002');
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width, height;
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
     const phrases = [
-        "Люблю тебя", "Кохаю тебе", "I love you", "Je t'aime", 
-        "Ti amo", "Te amo", "Ich liebe dich", "愛してる (Aishiteru)", 
-        "사랑해 (Saranghae)", "我爱你 (Wǒ ài nǐ)", "أحبك (Uhibbuka)", 
-        "Eu te amo", "Seni seviyorum", "Kocham Cię", "Miluji tě", 
-        "Jag älskar dig", "Ik hou van jou", "Σ'αγαπώ (S'agapo)", 
-        "Te iubesc", "Szeretlek"
+        "Люблю тебя", "Кохаю тебе", "I love you", "Je t'aime",
+        "Ti amo", "Te amo", "Ich liebe dich", "愛してる",
+        "사랑해", "我爱你", "أحبك", "Eu te amo",
+        "Seni seviyorum", "Kocham Cię", "Miluji tě", "Jag älskar dig",
+        "Ik hou van jou", "Σ'αγαπώ", "Te iubesc", "Szeretlek",
+        "Махаббат", "S'agapo", "Aloha wau ia 'oe", "Ngiyakuthanda"
     ];
 
-    const container = document.getElementById('container');
-    const mainText = document.getElementById('mainText');
-    const heartBtn = document.getElementById('heartBtn');
-    let currentIndex = 0;
-
-    // Функция создания всплывающего текста
-    function createFloatingWord() {
-        const word = document.createElement('div');
-        word.classList.add('floating-word');
-        word.innerText = phrases[Math.floor(Math.random() * phrases.length)];
-
-        // Случайная позиция вокруг центра
-        const x = Math.random() * (window.innerWidth - 120) + 20;
-        const y = Math.random() * (window.innerHeight - 100) + 50;
-        
-        // Не спавним прямо поверх центрального сердца
-        if (Math.abs(x - window.innerWidth / 2) < 70 && Math.abs(y - window.innerHeight / 2) < 70) {
-            return;
-        }
-
-        word.style.left = `${x}px`;
-        word.style.top = `${y}px`;
-        word.style.fontSize = `${Math.floor(Math.random() * 10) + 14}px`;
-        word.style.animationDuration = `${Math.random() * 2 + 3}s`;
-
-        container.appendChild(word);
-
-        setTimeout(() => {
-            word.remove();
-        }, 5000);
+    // Математическая формула сердца
+    function getHeartPoint(t, scale) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return { x: x * scale, y: y * scale };
     }
 
-    // Запуск появления слов после появления сердца
-    setTimeout(() => {
-        setInterval(createFloatingWord, 450);
-    }, 1200);
+    const particles = [];
+    const totalWords = 110; // Количество надписей, из которых состоит сердце
 
-    // Смена языка в центре по клику на сердце + вибрация
-    heartBtn.addEventListener('click', () => {
+    function initParticles() {
+        particles.length = 0;
+        const baseScale = Math.min(width, height) / 42;
+
+        for (let i = 0; i < totalWords; i++) {
+            // Распределяем слова по контуру и внутри сердца
+            const t = (Math.PI * 2 * i) / totalWords + (Math.random() - 0.5) * 0.1;
+            const fillFactor = 0.35 + Math.pow(Math.random(), 0.6) * 0.65;
+            const target = getHeartPoint(t, baseScale * fillFactor);
+
+            particles.push({
+                text: phrases[i % phrases.length],
+                // Начальная случайная позиция за пределами или по краям экрана
+                x: width / 2 + (Math.random() - 0.5) * width * 1.8,
+                y: height / 2 + (Math.random() - 0.5) * height * 1.8,
+                tx: target.x,
+                ty: target.y,
+                speed: 0.02 + Math.random() * 0.025,
+                size: Math.floor(baseScale * (0.75 + Math.random() * 0.45)),
+                alpha: 0,
+                color: Math.random() > 0.25 ? '#ff2a6d' : '#ff85a1',
+                delay: i * 12 // Плавное поочерёдное появление
+            });
+        }
+    }
+
+    initParticles();
+    window.addEventListener('resize', initParticles);
+
+    let time = 0;
+    let extraBeat = 0;
+
+    // При клике сердце делает сильный удар и слова разлетаются, собираясь снова
+    canvas.addEventListener('click', () => {
         if (tg.HapticFeedback) {
-            tg.HapticFeedback.impactOccurred('medium'); // Виброотклик в телефоне
+            tg.HapticFeedback.impactOccurred('medium');
         }
-        currentIndex = (currentIndex + 1) % phrases.length;
-        mainText.innerText = phrases[currentIndex];
-        
-        // Всплеск из 5 слов при нажатии
-        for(let i = 0; i < 5; i++) {
-            setTimeout(createFloatingWord, i * 100);
-        }
+        extraBeat = 0.25;
+        particles.forEach(p => {
+            p.x += (Math.random() - 0.5) * 160;
+            p.y += (Math.random() - 0.5) * 160;
+        });
     });
+
+    function animate() {
+        requestAnimationFrame(animate);
+        time += 0.04;
+
+        // Полупрозрачный фон для лёгкого шлейфа
+        ctx.fillStyle = 'rgba(5, 0, 2, 0.35)';
+        ctx.fillRect(0, 0, width, height);
+
+        // Эффект сердцебиения
+        const beat = 1 + Math.sin(time * 2) * 0.04 + Math.sin(time * 4) * 0.02 + extraBeat;
+        extraBeat *= 0.9;
+
+        const centerX = width / 2;
+        const centerY = height / 2 - 10;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        particles.forEach((p, idx) => {
+            if (p.delay > 0) {
+                p.delay--;
+                return;
+            }
+
+            if (p.alpha < 1) p.alpha += 0.02;
+
+            const destX = centerX + p.tx * beat;
+            const destY = centerY + p.ty * beat;
+
+            p.x += (destX - p.x) * p.speed;
+            p.y += (destY - p.y) * p.speed;
+
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.font = `600 ${p.size}px 'Segoe UI', Roboto, sans-serif`;
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = '#ff0a54';
+            ctx.shadowBlur = 12;
+            ctx.fillText(p.text, p.x, p.y);
+            ctx.restore();
+        });
+
+        // Центральная яркая надпись
+        ctx.save();
+        ctx.font = `700 ${Math.floor(Math.min(width, height) / 16)}px 'Segoe UI', Roboto, sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#ff0a54';
+        ctx.shadowBlur = 20;
+        ctx.fillText('Люблю тебя ❤️', centerX, centerY);
+        ctx.restore();
+    }
+
+    animate();
 </script>
 
 </body>
