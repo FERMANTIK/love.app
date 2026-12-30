@@ -1,217 +1,168 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>heart.PROTOCOL_v2.0</title>
-    <script src="https://telegram.org"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-        }
-        body {
-            background-color: #050505;
-            color: #ffffff;
-            font-family: 'Courier New', Courier, monospace;
-            height: 100vh;
-            width: 100vw;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        /* Экран терминала */
-        #terminal {
-            width: 100%;
-            max-width: 420px;
-            padding: 28px;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 10px;
-            z-index: 10;
-            transition: opacity 0.35s ease;
-        }
-        .sys-line { font-size: 13px; color: #ff4d5a; letter-spacing: 0.3px; }
-        .status-line { font-size: 13px; color: #ff4d5a; margin-bottom: 18px; }
-        .status-ready { color: #22c55e; font-weight: bold; }
-        .prompt-line { font-size: 14px; color: #f3f4f6; margin-bottom: 12px; }
-        .secret-btn {
-            background-color: #990f2b;
-            border: 1px solid #ff2a55;
-            color: #ffffff;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 13px;
-            font-weight: bold;
-            letter-spacing: 1px;
-            padding: 13px 22px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 0 18px rgba(225, 29, 72, 0.35);
-            transition: transform 0.1s, background-color 0.2s;
-        }
-        .secret-btn:active { transform: scale(0.97); background-color: #be123c; }
-        .hint-line { font-size: 11px; color: #737373; margin-top: 8px; }
-
-        /* Холст для огромного сердца */
-        #heartCanvas {
-            display: none;
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>heart.PROTOCOL_v2.0</title>
+<script src="https://telegram.org"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { background: #050505; color: #fff; font-family: 'Courier New', monospace; height: 100vh; width: 100vw; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+#terminal { width: 100%; max-width: 420px; padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; z-index: 10; transition: opacity 0.3s; }
+.sys { font-size: 13px; color: #ff4d5a; }
+.stat { font-size: 13px; color: #ff4d5a; margin-bottom: 18px; }
+.ok { color: #22c55e; font-weight: bold; }
+.msg { font-size: 14px; color: #f3f4f6; margin-bottom: 12px; }
+.btn { background: #990f2b; border: 1px solid #ff2a55; color: #fff; font-family: inherit; font-size: 13px; font-weight: bold; letter-spacing: 1px; padding: 14px 22px; cursor: pointer; box-shadow: 0 0 18px rgba(225,29,72,0.4); }
+.btn:active { transform: scale(0.96); background: #be123c; }
+.hint { font-size: 11px; color: #737373; margin-top: 8px; }
+#heartCanvas { display: none; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+</style>
 </head>
-<body>
+<body onclick="startSequence()">
 
 <div id="terminal">
-    <div class="sys-line">[system] Initializing heart.PROTOCOL_v2.0...</div>
-    <div class="status-line">[status] <span class="status-ready">READY</span></div>
-    <div class="prompt-line">&gt; Секретное сообщение для тебя, открой его</div>
-    <button class="secret-btn" id="openBtn">🔒 СЕКРЕТНОЕ СООБЩЕНИЕ</button>
-    <div class="hint-line">(или просто нажми в любом месте)</div>
+    <div class="sys">[system] Initializing heart.PROTOCOL_v2.0...</div>
+    <div class="stat">[status] <span class="ok">READY</span></div>
+    <div class="msg">&gt; Секретное сообщение для тебя, открой его</div>
+    <button class="btn" id="openBtn" onclick="startSequence()">🔒 СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+    <div class="hint">(или просто нажми в любом месте)</div>
 </div>
 
 <canvas id="heartCanvas"></canvas>
 
 <script>
-    try {
-        if (window.Telegram?.WebApp) {
-            window.Telegram.WebApp.expand();
-            window.Telegram.WebApp.setHeaderColor('#050505');
-            window.Telegram.WebApp.setBackgroundColor('#050505');
-        }
-    } catch (e) {}
-
-    // Огромная коллекция «Я люблю тебя» на языках и диалектах народов мира
-    const rawPhrases = [
-        "Я тебя люблю", "Я тебе кохаю", "I love you", "Ti amo", "Te amo", "Ich liebe dich",
-        "Je t'aime", "Seni seviyorum", "Eu te amo", "사랑해", "愛してる", "我爱你",
-        "Σ' αγαπώ", "Ik hou van jou", "Jag älskar dig", "Kocham cię", "Aku cinta kamu",
-        "Anh yêu em", "ฉันรักเธอ", "मैं तुमसे प्यार करता हूँ", "أحبك", "אני אוהב אותך",
-        "Szeretlek", "Te iubesc", "Miluji tě", "Ľúbim ťa", "Volim te", "Ljubim te",
-        "Обичам те", "Те сакам", "Të dua", "Es tevi mīlu", "Aš tave myliu", "Ma armastan sind",
-        "Rakastan sinua", "Jeg elsker deg", "Jeg elsker dig", "Ég elska tig", "Tá grá agam duit",
-        "Rwy'n dy garu di", "Tha gaol agam ort", "T'estimo", "Maite zaitut", "Quérote",
-        "Inħobbok", "Ich hab dich lieb", "Ech hunn dech gär", "Ik hâld fan dy", "Mi amas vin",
-        "Мен сені сүйемін", "Мен сени сүйөм", "Men seni sevaman", "Men seni söýýärin",
-        "Мин сине яратам", "Мин һине яратам", "Эпӗ сана юрататӑп", "Мин эйиигин таптыыбын",
-        "Би чамд хайртай", "Ман туро дӯст медорам", "Ես քեզ սիրում եմ", "მიყვარხარ",
-        "Mən səni sevirəm", "Со хьо веза", "Аз бзиа узбоит", "Уэ узолъагъу",
-        "Сэ уэ фӀыуэ узолъагъу", "Ам сана юратам", "Мо торо дӯст медорам", "زه تا سره مینه لرم",
-        "دوستت دارم", "Ez ji te hez dikim", "Ez te hezdikim", "أحبكِ", "بحبك",
-        "نبغيك", "كنبغيك", "نحبك", "آپ سے محبت ہے", "मैं त्वां कामये", "আমি তোমায় ভালোবাসি",
-        "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "હું તને પ્રેમ કરું છું", "मी तुझ्यावर प्रेम करतो",
-        "நான் உன்னை காதலிக்கிறேன்", "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ",
-        "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "මම ඔයාට ආදරෙයි", "म तिमीलाई माया गर्छु",
-        "म तिमीलाई प्रेम गर्छु", "म तँलाई माया गर्छु", "ང་ཁྱོད་ལ་དགའ་པོ་ཡོད", "ချစ်တယ်",
-        "ស្រលាញ់អូន", "ຂ້ອຍຮັກເຈົ້າ", "Mahal kita", "Gihigugma ko ikaw", "Ay-ayaten ka",
-        "Kaluguran daka", "Inaro taka", "Namumutan ta ka", "Palangga ta ikaw",
-        "Saya cinta awak", "Abdi bogoh ka anjeun", "Aku tresna marang sliramu",
-        "Tiako ianao", "Ndinokuda", "Ngiyakuthanda", "Ndiyakuthanda", "Ke a go rata",
-        "Ke a u rata", "Ngiyakutsandza", "Ndza ku rhandza", "Ndi a ni funa",
-        "Nakupenda", "Nkwagala", "Ndagukunda", "Ndagukunda cyane", "Ina son ki",
-        "Mo ni fe e", "A hụrụ m gị n'anya", "Me dɔ wo", "M'dor wo", "Mwen renmen ou",
-        "Mi stima bo", "Mi ta stimabo", "Aloha wau ia 'oe", "Aroha ahau ki a koe",
-        "Ou te alofa ia te oe", "Ofa atu", "Au domoni iko", "Ina ua ou alofa ia te oe",
-        "Ayóó ánííníshní", "Mitakuye Oyasin", "Kwe kwe", "Nimitztlazohtla",
-        "Munayki", "Rohayhu", "Guihchii", "Te quiero", "T'estime", "Amo-te",
-        "Te vogghiu beni", "Ti tengu caru", "Ti vogliu bè", "J'te kiffe",
-        "Is breá liom tú", "Graim thú", "Caru ti", "Myrgh a'm eus", "Kuv hlub koj",
-        "Kuv nyiam koj", "Ua kuv hlub koj", "S'agapo", "Agapo se", "Wo ai ni",
-        "Ngo oi nei", "Góa ài lí", "Ngai oi ngi", "Saranghaeyo", "Aishiteru",
-        "Suki desu", "Daisuki", "Koishiteru", "Chit pa de", "Bong srolanh oun",
-        "Koi hak jao", "Chan rak khun", "Phom rak khun", "Anh thương em",
-        "Em yêu anh", "Saya sayang kamu", "Aku sayang padamu", "Kulo tresno sampeyan",
-        "Najan cinta ka anjeun", "Tiamo", "Je t'adore", "Ich mag dich", "Ik zie je graag",
-        "Jeg holder af dig", "Elsker deg", "Elsker dig", "Rakastan", "Armastan sind"
-    ];
-
-    // Перемешиваем массив для уникального заполнения всего сердца
-    function shuffle(array) {
-        let currentIndex = array.length, randomIndex;
-        while (currentIndex !== 0) {
-            randomIndex = Math.floor(Math.random() * currentIndex);
-            currentIndex--;
-            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
-        }
-        return array;
+try {
+    if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.expand();
+        window.Telegram.WebApp.setHeaderColor('#050505');
+        window.Telegram.WebApp.setBackgroundColor('#050505');
     }
+} catch (e) {}
 
-    const terminal = document.getElementById('terminal');
+const rawPhrases = [
+"Я тебя люблю","Я тебе кохаю","I love you","Ti amo","Te amo","Ich liebe dich","Je t'aime","Seni seviyorum","Eu te amo","사랑해","愛してる","我爱你","Σ' αγαπώ","Ik hou van jou","Jag älskar dig","Kocham cię","Aku cinta kamu","Anh yêu em","ฉันรักเธอ","मैं तुमसे प्यार करता हूँ","أحبك","אני אוהב אותך","Szeretlek","Te iubesc","Miluji tě","Ľúbim ťa","Volim te","Ljubim te","Обичам те","Те сакам","Të dua","Es tevi mīlu","Aš tave myliu","Ma armastan sind","Rakastan sinua","Jeg elsker deg","Jeg elsker dig","Ég elska tig","Tá grá agam duit","Rwy'n dy garu di","Tha gaol agam ort","T'estimo","Maite zaitut","Quérote","Inħobbok","Ich hab dich lieb","Ech hunn dech gär","Ik hâld fan dy","Mi amas vin","Мен сені сүйемін","Мен сени сүйөм","Men seni sevaman","Men seni söýýärin","Мин сине яратам","Мин һине яратам","Эпӗ сана юрататӑп","Мин эйиигин таптыыбын","Би чамд хайртай","Ман туро дӯст медорам","Ես քեզ սիրում եմ","მიყვარხარ","Mən səni sevirəm","Со хьо веза","Аз бзиа узбоит","Уэ узолъагъу","Сэ уэ фӀыуэ узолъагъу","Ам сана юратам","Мо торо дӯст медорам","زه تا سره مینه لرم","دوستت دارم","Ez ji te hez dikim","Ez te hezdikim","أحبكِ","بحبك","نبغيك","كنبغيك","نحبك","آپ سے محبت ہے","मैं त्वां कामये","আমি তোমায় ভালোবাসি","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ","હું તને પ્રેમ કરું છું","मी तुझ्यावर प्रेम करतो","நான் உன்னை காதலிக்கிறேன்","నేను నిన్ను ప్రేమిస్తున్నాను","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു","මම ඔයාට ආදරෙයි","म तिमीलाई माया गर्छु","म तिमीलाई प्रेम गर्छु","म तँलाई माया गर्छु","ང་ཁྱོད་ལ་དགའ་པོ་ཡོད","ချစ်တယ်","ស្រលាញ់អូន","ຂ້ອຍຮັກເຈົ້າ","Mahal kita","Gihigugma ko ikaw","Ay-ayaten ka","Kaluguran daka","Inaro taka","Namumutan ta ka","Palangga ta ikaw","Saya cinta awak","Abdi bogoh ka anjeun","Aku tresna marang sliramu","Tiako ianao","Ndinokuda","Ngiyakuthanda","Ndiyakuthanda","Ke a go rata","Ke a u rata","Ngiyakutsandza","Ndza ku rhandza","Ndi a ni funa","Nakupenda","Nkwagala","Ndagukunda","Ndagukunda cyane","Ina son ki","Mo ni fe e","A hụrụ m gị n'anya","Me dɔ wo","M'dor wo","Mwen renmen ou","Mi stima bo","Mi ta stimabo","Aloha wau ia 'oe","Aroha ahau ki a koe","Ou te alofa ia te oe","Ofa atu","Au domoni iko","Ina ua ou alofa ia te oe","Ayóó ánííníshní","Mitakuye Oyasin","Kwe kwe","Nimitztlazohtla","Munayki","Rohayhu","Guihchii","Te quiero","T'estime","Amo-te","Te vogghiu beni","Ti tengu caru","Ti vogliu bè","J'te kiffe","Is breá liom tú","Graim thú","Caru ti","Myrgh a'm eus","Kuv hlub koj","Kuv nyiam koj","Ua kuv hlub koj","S'agapo","Agapo se","Wo ai ni","Ngo oi nei","Góa ài lí","Ngai oi ngi","Saranghaeyo","Aishiteru","Suki desu","Daisuki","Koishiteru","Chit pa de","Bong srolanh oun","Koi hak jao","Chan rak khun","Phom rak khun","Anh thương em","Em yêu anh","Saya sayang kamu","Aku sayang padamu","Kulo tresno sampeyan","Najan cinta ka anjeun","Tiamo","Je t'adore","Ich mag dich","Ik zie je graag","Jeg holder af dig","Elsker deg","Elsker dig","Rakastan","Armastan sind"
+];
+
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+let started = false;
+
+function startSequence() {
+    if (started) return;
+    started = true;
+    try { window.Telegram.WebApp.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+    const term = document.getElementById('terminal');
+    const canvas = document.getElementById('heartCanvas');
+    term.style.opacity = '0';
+    setTimeout(() => {
+        term.style.display = 'none';
+        canvas.style.display = 'block';
+        buildAndAnimateHeart();
+    }, 300);
+}
+
+function buildAndAnimateHeart() {
     const canvas = document.getElementById('heartCanvas');
     const ctx = canvas.getContext('2d');
-    let started = false;
+    const dpr = window.devicePixelRatio || 1;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
 
-    function buildAndAnimateHeart() {
-        const dpr = window.devicePixelRatio || 1;
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        ctx.scale(dpr, dpr);
+    const heartWidth = Math.min(width * 0.96, 520);
+    const heartHeight = heartWidth * 0.88;
+    const centerX = width / 2;
+    const centerY = height / 2 - 5;
+    const rows = 34;
+    const wordItems = [];
+    const colors = ['#dc2626', '#ef4444', '#fca5a5', '#f87171', '#b91c1c', '#fda4af'];
 
-        // Огромное широкое сердце на 96% ширины экрана
-        const heartWidth = Math.min(width * 0.96, 520);
-        const heartHeight = heartWidth * 0.88;
-        const centerX = width / 2;
-        const centerY = height / 2 - 5;
+    let pool = shuffle([...rawPhrases]);
+    let idx = 0;
 
-        const rows = 34; // Плотная сетка строк для большого количества слов
-        const wordItems = [];
-        const colors = ['#dc2626', '#ef4444', '#fca5a5', '#f87171', '#b91c1c', '#fda4af'];
+    for (let r = 0; r < rows; r++) {
+        const normY = 1.18 - (r / (rows - 1)) * 2.36;
+        const screenY = centerY - (normY / 1.18) * (heartHeight / 2);
+        let segments = [], inHeart = false, segStart = 0;
 
-        let phrasePool = shuffle([...rawPhrases]);
-        let poolIdx = 0;
+        for (let step = 0; step <= 240; step++) {
+            const normX = -1.32 + (step / 240) * 2.64;
+            const eq = Math.pow(normX * normX + normY * normY - 1, 3) - (normX * normX * Math.pow(normY, 3));
+            if (eq <= 0 && !inHeart) { inHeart = true; segStart = normX; }
+            else if ((eq > 0 || step === 240) && inHeart) { inHeart = false; segments.push({ start: segStart, end: normX }); }
+        }
 
-        for (let r = 0; r < rows; r++) {
-            const normY = 1.18 - (r / (rows - 1)) * 2.36;
-            const screenY = centerY - (normY / 1.18) * (heartHeight / 2);
+        segments.forEach(seg => {
+            const startPx = centerX + (seg.start / 1.32) * (heartWidth / 2);
+            const endPx = centerX + (seg.end / 1.32) * (heartWidth / 2);
+            let cursorX = startPx;
 
-            let segments = [];
-            let inHeart = false;
-            let segStart = 0;
+            while (cursorX < endPx - 10) {
+                if (idx >= pool.length) { pool = shuffle([...rawPhrases]); idx = 0; }
+                const phrase = pool[idx++];
+                const fontSize = Math.max(7.5, Math.floor(heartWidth / 46 + Math.random() * 2.5));
+                ctx.font = `600 ${fontSize}px sans-serif`;
+                const textWidth = ctx.measureText(phrase).width;
 
-            for (let step = 0; step <= 240; step++) {
-                const normX = -1.32 + (step / 240) * 2.64;
-                const eq = Math.pow(normX * normX + normY * normY - 1, 3) - (normX * normX * Math.pow(normY, 3));
-                
-                if (eq <= 0 && !inHeart) {
-                    inHeart = true;
-                    segStart = normX;
-                } else if ((eq > 0 || step === 240) && inHeart) {
-                    inHeart = false;
-                    segments.push({ start: segStart, end: normX });
-                }
+                if (cursorX + textWidth <= endPx + 4) {
+                    wordItems.push({
+                        text: phrase, x: cursorX, y: screenY, fontSize: fontSize,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        alpha: 0, scale: 0.4, active: false
+                    });
+                    cursorX += textWidth + 5;
+                } else { break; }
             }
+        });
+    }
 
-            segments.forEach(seg => {
-                const startPx = centerX + (seg.start / 1.32) * (heartWidth / 2);
-                const endPx = centerX + (seg.end / 1.32) * (heartWidth / 2);
-                let cursorX = startPx;
+    let spawnIndex = 0;
+    const timer = setInterval(() => {
+        if (spawnIndex >= wordItems.length) { clearInterval(timer); return; }
+        wordItems[spawnIndex].active = true;
+        if (spawnIndex % 6 === 0) {
+            try { window.Telegram.WebApp.HapticFeedback.selectionChanged(); } catch (e) {}
+        }
+        spawnIndex++;
+    }, 16);
 
-                while (cursorX < endPx - 10) {
-                    if (poolIdx >= phrasePool.length) {
-                        phrasePool = shuffle([...rawPhrases]);
-                        poolIdx = 0;
-                    }
-                    const phrase = phrasePool[poolIdx++];
-                    const fontSize = Math.max(7.5, Math.floor(heartWidth / 46 + Math.random() * 2.5));
-                    ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
-                    const textWidth = ctx.measureText(phrase).width;
+    function render() {
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, width, height);
+        let allDone = true;
 
-                    if (cursorX + textWidth <= endPx + 4) {
-                        wordItems.push({
-                            text: phrase,
-                            x: cursorX,
-                            y: screenY,
-                            fontSize: fontSize,
-                            color: colors[Math.floor(Math.random() * colors.length)],
+        for (let i = 0; i < wordItems.length; i++) {
+            const item = wordItems[i];
+            if (!item.active) { allDone = false; continue; }
+            if (item.alpha < 1) {
+                item.alpha = Math.min(1, item.alpha + 0.08);
+                item.scale = Math.min(1, item.scale + 0.06);
+                allDone = false;
+            }
+            ctx.save();
+            ctx.globalAlpha = item.alpha;
+            ctx.translate(item.x, item.y);
+            ctx.scale(item.scale, item.scale);
+            ctx.font = `600 ${item.fontSize}px sans-serif`;
+            ctx.fillStyle = item.color;
+            ctx.shadowColor = item.color;
+            ctx.shadowBlur = item.alpha < 1 ? 14 : 5;
+            ctx.fillText(item.text, 0, 0);
+            ctx.restore();
+        }
+        if (!allDone || spawnIndex < wordItems.length) requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+}
+</script>
+</body>
+</html>
